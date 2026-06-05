@@ -26,7 +26,11 @@ class DialogueParser:
         """
         Parses raw text into structured dialogue.
         Expects formats like "Speaker Name: message text"
+        Gracefully handles texts without explicit speakers.
         """
+        if not text or not text.strip():
+            return []
+            
         structured_dialogue = []
         lines = text.strip().split('\n')
         
@@ -55,11 +59,7 @@ class DialogueParser:
                 current_text = [match.group(2).strip()]
             else:
                 # Continuation of the previous speaker's line, or if first line has no speaker
-                if current_text:
-                    current_text.append(line)
-                else:
-                    # Rare case: first line doesn't match the pattern
-                    current_text.append(line)
+                current_text.append(line)
                 
         # Append the very last accumulated line
         if current_text:

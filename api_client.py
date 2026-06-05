@@ -3,7 +3,7 @@ import logging
 from azure.ai.inference import ChatCompletionsClient
 from azure.ai.inference.models import SystemMessage, UserMessage
 from azure.core.credentials import AzureKeyCredential
-from azure.core.exceptions import AzureError
+from azure.core.exceptions import AzureError, HttpResponseError
 from dotenv import load_dotenv
 
 # Load environment variables from .env if present
@@ -54,6 +54,12 @@ class GitHubAIClient:
             )
             logger.info("Successfully received response from API.")
             return response.choices[0].message.content
+        except HttpResponseError as e:
+            if e.status_code == 429:
+                logger.error("API Rate limit exceeded (429). Please wait before making more requests.")
+            else:
+                logger.error(f"HTTP Error during API call: {e.status_code} - {e.reason}")
+            raise
         except AzureError as e:
             logger.error(f"API Request failed due to AzureError: {e}")
             raise

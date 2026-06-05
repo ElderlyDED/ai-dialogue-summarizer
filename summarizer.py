@@ -5,6 +5,11 @@ from parser import DialogueParser
 
 logger = logging.getLogger(__name__)
 
+# Approximate conversion: 1 token ~ 4 characters
+# Setting a conservative limit for 128k context window (e.g., 300,000 characters)
+# For standard gpt-4o we might want to restrict to 100,000 chars just to be safe.
+MAX_CHARS = 100000 
+
 class DialogueSummarizer:
     """
     Orchestrates the parsing of dialogue files and coordinates with the AI API
@@ -21,14 +26,24 @@ class DialogueSummarizer:
         logger.info(f"Starting summarization process for: {file_path}")
         
         # 1. Parse text
-        structured_dialogue = DialogueParser.parse_file(file_path)
+        try:
+            structured_dialogue = DialogueParser.parse_file(file_path)
+        except Exception as e:
+            logger.error(f"Error while reading or parsing the file: {e}")
+            raise
+            
         if not structured_dialogue:
             logger.warning("Parsed dialogue is empty.")
-            return "No valid dialogue found in the file."
+            raise ValueError("The provided dialogue file is empty or could not be parsed.")
             
         # 2. Format for AI
         formatted_dialogue = self._format_for_ai(structured_dialogue)
         
+        # Check context length to avoid huge payload errors
+        if len(formatted_dialogue) > MAX_CHARS:
+            logger.warning(f"Dialogue is too long ({len(formatted_dialogue)} chars). Truncating to {MAX_CHARS} chars.")
+            formatted_dialogue = formatted_dialogue[:MAX_CHARS] + "\n... [TRUNCATED DUE TO LENGTH]"
+            
         # 3. Determine prompt
         system_prompt = custom_prompt if custom_prompt else self._get_default_system_prompt()
         
